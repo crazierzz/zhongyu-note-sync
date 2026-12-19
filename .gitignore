@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv*/
+venv/
+
+# Local runtime state (never commit: holds prompts, replies, credentials)
+.zhongyu-note-sync/
+ai.json
+task.json
+secrets.json
+state.sqlite3
+state.sqlite3-*
+conversation-media/
+processed_replies/
+.env
+*.key
+
+# Generated example output
+*.png
+!python_note_sync/templates/**/*.png
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Template binary files must keep LF (protobuf 对 \r\n 敏感)
+*.bin -text
+
+# ---- 本地参考/归档：只在本机存在，不进仓库 ----
+/experiments/
+
+# ---- 构建产物 ----
+/build/
+/dist/
+/MANIFEST

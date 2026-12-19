@@ -1,0 +1,11 @@
+# 部署脚本与 unit 模板必须是 LF，否则 Linux 上 systemd/bash 可能解析异常
+*.sh  text eol=lf
+*.service text eol=lf
+*.timer   text eol=lf
+
+# 二进制资源不要做行尾转换/文本 diff
+*.otf binary
+*.ttf binary
+*.png binary
+*.wasm binary
+*.bin binary
