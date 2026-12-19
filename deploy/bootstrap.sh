@@ -2,7 +2,7 @@
 # zy-note-sync 在 Linux 上的环境安装 / 定时配置 / 卸载脚本。
 #
 #   ./deploy/bootstrap.sh install      # python3 -m venv .venv + pip install -e . + 渲染自检
-#   ./deploy/bootstrap.sh configure    # 交互选「时段 → 间隔 → 随机抖动 → 请求间隔」，写 systemd unit+timer
+#   ./deploy/bootstrap.sh configure    # 交互选「时段 → 间隔 → 随机抖动 → 请求间隔 → 静默期」，写 systemd unit+timer
 #   ./deploy/bootstrap.sh status       # 看定时状态、下次触发、任务配置、急停标记
 #   ./deploy/bootstrap.sh log          # 查看运行日志（journalctl -u zy-note-sync）
 #   ./deploy/bootstrap.sh uninstall    # 停用并删除 timer/unit（--purge 连数据一起删）
@@ -26,6 +26,7 @@
 #   --interval SPEC       运行间隔（默认 30m；可写 10m / 1h / 2h 等）
 #   --jitter SPEC         随机抖动上限（默认 5m；0 表示不抖动）
 #   --request-delay SEC   每个 API 请求前随机等 0.5~SEC 秒（默认 10；0 表示不延迟）
+#   --settle-seconds SEC  源笔记最近修改后等待多少秒才处理（默认 120；0 表示关闭）
 #   --active-tz TZ        时段按哪个时区算（默认 Asia/Shanghai，写进 OnCalendar 后缀）
 #   --mirror NAME         pip 镜像源：auto（默认）/ tuna / aliyun / ustc / huawei /
 #                         tencent / official / 任意 URL；失败自动回退官方 PyPI
@@ -54,6 +55,7 @@ WINDOW="07:00-23:00"
 INTERVAL="30m"
 JITTER="5m"
 REQUEST_DELAY="10"
+SETTLE_SECONDS="120"
 ACTIVE_TZ="Asia/Shanghai"
 MIRROR="${ZY_NOTE_SYNC_PYPI_MIRROR:-auto}"
 SECRET_BACKEND=""
@@ -108,6 +110,7 @@ while [[ $# -gt 0 ]]; do
     --interval) INTERVAL="$2"; shift 2 ;;
     --jitter) JITTER="$2"; shift 2 ;;
     --request-delay) REQUEST_DELAY="$2"; shift 2 ;;
+    --settle-seconds) SETTLE_SECONDS="$2"; shift 2 ;;
     --active-tz) ACTIVE_TZ="$2"; shift 2 ;;
     --mirror) MIRROR="$2"; shift 2 ;;
     --secret-backend) SECRET_BACKEND="$2"; shift 2 ;;
@@ -565,7 +568,7 @@ cmd_install() {
   cat <<EOF
 
 下一步：
-  1) ./deploy/bootstrap.sh configure      # 配定时（时段/间隔/抖动/请求间隔）
+  1) ./deploy/bootstrap.sh configure      # 配定时（时段/间隔/抖动/请求间隔/静默期）
   2) $VENV/bin/$APP setup --school <学校代码> --username <账号>
   3) $VENV/bin/$APP ai-provider add-provider --id ds --base-url https://api.deepseek.com
      $VENV/bin/$APP ai-provider set-alias 快 --provider ds --model <模型ID> --default
@@ -698,7 +701,7 @@ compress_hours() {
 
 pick_window() {
   local choice custom
-  printf '\n[1/4] 运行时段（当前 %s）\n' "$WINDOW"
+  printf '\n[1/5] 运行时段（当前 %s）\n' "$WINDOW"
   printf '  1) 07:00-23:00（推荐）\n'
   printf '  2) 08:00-22:00\n'
   printf '  3) 全天（00:00-24:00）\n'
@@ -719,7 +722,7 @@ pick_window() {
 
 pick_interval() {
   local choice custom
-  printf '\n[2/4] 运行间隔（当前 %s）\n' "$INTERVAL"
+  printf '\n[2/5] 运行间隔（当前 %s）\n' "$INTERVAL"
   printf '  1) 30 分钟（推荐）\n'
   printf '  2) 10 分钟\n'
   printf '  3) 1 小时\n'
@@ -742,7 +745,7 @@ pick_interval() {
 
 pick_jitter() {
   local choice custom
-  printf '\n[3/4] 随机抖动（每次触发后再随机等 0~N，当前 %s）\n' "$JITTER"
+  printf '\n[3/5] 随机抖动（每次触发后再随机等 0~N，当前 %s）\n' "$JITTER"
   printf '  1) 5 分钟（推荐）\n'
   printf '  2) 不抖动\n'
   printf '  3) 自定义（分钟，或 30s）\n'
@@ -761,7 +764,7 @@ pick_jitter() {
 
 pick_request_delay() {
   local choice custom
-  printf '\n[4/4] 请求间隔（API 请求前随机等 0.5~N 秒，当前 %s）\n' "$REQUEST_DELAY"
+  printf '\n[4/5] 请求间隔（API 请求前随机等 0.5~N 秒，当前 %s）\n' "$REQUEST_DELAY"
   printf '  1) 10 秒（推荐）\n'
   printf '  2) 关闭（不延迟）\n'
   printf '  3) 自定义（秒）\n'
@@ -775,6 +778,27 @@ pick_request_delay() {
       [[ -n "$custom" ]] && REQUEST_DELAY="$custom"
       ;;
     *) warn "没有这个选项：$choice"; pick_request_delay ;;
+  esac
+}
+
+pick_settle_seconds() {
+  local choice custom
+  printf '\n[5/5] 静默期（源笔记最近修改后等待 N 秒再处理，当前 %s）\n' "$SETTLE_SECONDS"
+  printf '  1) 120 秒（推荐）\n'
+  printf '  2) 300 秒\n'
+  printf '  3) 关闭（不等待）\n'
+  printf '  4) 自定义（秒）\n'
+  read -r -p '  请选择 [1-4，回车=保持当前]: ' choice
+  case "${choice:-}" in
+    "") ;;
+    1) SETTLE_SECONDS="120" ;;
+    2) SETTLE_SECONDS="300" ;;
+    3) SETTLE_SECONDS="0" ;;
+    4)
+      read -r -p '  静默期（秒，0 = 关闭）: ' custom
+      [[ -n "$custom" ]] && SETTLE_SECONDS="$custom"
+      ;;
+    *) warn "没有这个选项：$choice"; pick_settle_seconds ;;
   esac
 }
 
@@ -792,9 +816,9 @@ Environment=LANG=C.UTF-8"
   if [[ -n "$SECRET_BACKEND" ]]; then
     env_lines+=$'\n'"Environment=ZY_NOTE_SYNC_SECRET_BACKEND=$SECRET_BACKEND"
   fi
-  local exec_extra=""
+  local exec_extra=" --settle-seconds $SETTLE_SECONDS"
   if [[ -n "$REQUEST_DELAY_SECONDS" && "$REQUEST_DELAY_SECONDS" != "0" ]]; then
-    exec_extra=" --request-delay $REQUEST_DELAY_SECONDS"
+    exec_extra+=" --request-delay $REQUEST_DELAY_SECONDS"
   fi
   cat <<EOF
 [Unit]
@@ -851,6 +875,7 @@ cmd_configure() {
     pick_interval
     pick_jitter
     pick_request_delay
+    pick_settle_seconds
   fi
 
   INTERVAL_MIN=$(parse_interval_minutes "$INTERVAL")
@@ -858,6 +883,7 @@ cmd_configure() {
   JITTER_SECONDS=$(parse_duration_seconds "$JITTER")
   [[ "$REQUEST_DELAY" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "请求延迟应为秒数（0 = 关闭）：$REQUEST_DELAY"
   REQUEST_DELAY_SECONDS="$REQUEST_DELAY"
+  [[ "$SETTLE_SECONDS" =~ ^[0-9]+$ ]] || die "静默期应为非负整数秒（0 = 关闭）：$SETTLE_SECONDS"
 
   # 校验
   if (( JITTER_SECONDS > INTERVAL_SECONDS / 2 )); then
@@ -871,7 +897,7 @@ cmd_configure() {
   if command -v git >/dev/null 2>&1 && [[ -d "$ROOT/.git" ]]; then
     item "代码版本    $(git -C "$ROOT" log -1 --format='%h %s' 2>/dev/null)"
   fi
-  log "定时：时段 $WINDOW，间隔 $INTERVAL，抖动 $JITTER，请求延迟 $(fmt_seconds "$REQUEST_DELAY_SECONDS")"
+  log "定时：时段 $WINDOW，间隔 $INTERVAL，抖动 $JITTER，请求延迟 $(fmt_seconds "$REQUEST_DELAY_SECONDS")，静默期 $(fmt_seconds "$SETTLE_SECONDS")"
   while IFS= read -r line; do
     [[ -n "$line" ]] && item "$line"
   done <<<"$calendar_lines"

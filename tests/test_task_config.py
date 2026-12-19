@@ -43,6 +43,24 @@ class TaskConfigFileTests(unittest.TestCase):
         self.assertEqual(payload["version"], 1)
         self.assertEqual(load_task(self.path), config)
 
+    def test_settle_default_and_roundtrip(self) -> None:
+        config = TaskConfig("s", "u", "c/i", "c/o", settle_seconds=300)
+        save_task(config, self.path)
+        self.assertEqual(load_task(self.path), config)
+        legacy = {
+            "school": "s", "username": "u", "source": "c/i", "target": "c/o"
+        }
+        self.assertEqual(validate_task(legacy).settle_seconds, 120)
+
+    def test_negative_settle_rejected(self) -> None:
+        with self.assertRaises(CloudNotesError):
+            validate_task(
+                {
+                    "school": "s", "username": "u", "source": "c/i", "target": "c/o",
+                    "settle_seconds": -1,
+                }
+            )
+
     def test_missing_file_mentions_task_set(self) -> None:
         with self.assertRaises(CloudNotesError) as caught:
             load_task(self.path)
@@ -93,17 +111,20 @@ class TaskCommandTests(unittest.TestCase):
             "task", "set", "--config", str(self.path),
             "--school", "demo", "--username", "demo",
             "--source", "c/i", "--target", "c/o", "--pattern", ".*", "--max-pages", "8",
+            "--settle-seconds", "300",
         ])
         self.assertIsNone(code)
         self.assertIn("任务配置已保存", out)
         config = load_task(self.path)
         self.assertEqual(config.max_pages, 8)
+        self.assertEqual(config.settle_seconds, 300)
 
         code, out, _ = self.invoke(["task", "show", "--config", str(self.path), "--json"])
         self.assertIsNone(code)
         payload = json.loads(out)
         self.assertEqual(payload["source"], "c/i")
         self.assertEqual(payload["max_pages"], 8)
+        self.assertEqual(payload["settle_seconds"], 300)
 
     def test_clear(self) -> None:
         save_task(TaskConfig("s", "u", "c/i", "c/o"), self.path)
@@ -156,6 +177,7 @@ class RunUsesTaskConfigTests(unittest.TestCase):
         self.assertEqual(kwargs["target_path"], "c/目标")
         self.assertEqual(kwargs["pattern"], "^笔记")
         self.assertEqual(kwargs["max_pages"], 7)
+        self.assertEqual(kwargs["settle_seconds"], 120)
         # 默认不延迟
         self.assertIsNone(client_cls.call_args.kwargs.get("request_delay"))
 
@@ -165,6 +187,21 @@ class RunUsesTaskConfigTests(unittest.TestCase):
         ])
         self.assertIsNone(code)
         self.assertEqual(client_cls.call_args.kwargs.get("request_delay"), (0.5, 10.0))
+
+    def test_settle_seconds_flag_overrides_task(self) -> None:
+        code, _out, _err, runner, _client = self.invoke([
+            "run", "--task-config", str(self.path), "--settle-seconds", "30",
+        ])
+        self.assertIsNone(code)
+        self.assertEqual(runner.call_args.kwargs["settle_seconds"], 30)
+
+    def test_negative_settle_rejected_by_cli(self) -> None:
+        code, _out, error, runner, _client = self.invoke([
+            "run", "--task-config", str(self.path), "--settle-seconds", "-1",
+        ])
+        self.assertEqual(code, 2)
+        self.assertIn("--settle-seconds", error)
+        self.assertFalse(runner.called)
 
     def test_max_pages_flag_overrides_task(self) -> None:
         _code, _out, _err, runner, _client = self.invoke([

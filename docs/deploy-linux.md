@@ -48,13 +48,14 @@ sudo dnf install -y python3                                      # RHEL / Fedora
 ./deploy/bootstrap.sh configure
 ```
 
-Interactive four steps (Enter keeps the current value):
+Five interactive steps (Enter keeps the current value):
 
 ```
-[1/4] Active hours    default 07:00-23:00  (supports wrap past midnight; 00:00-24:00 = all day)
-[2/4] Interval        default 30 minutes   (10m / 30m / 1h / 2h / custom)
-[3/4] Jitter          default 5 minutes    (random delay after each trigger; 0 = none)
-[4/4] Request delay   default 10 seconds   (random 0.5~N s before each API request; 0 = off)
+[1/5] Active hours    default 07:00-23:00  (supports wrap past midnight; 00:00-24:00 = all day)
+[2/5] Interval        default 30 minutes   (10m / 30m / 1h / 2h / custom)
+[3/5] Jitter          default 5 minutes    (random delay after each trigger; 0 = none)
+[4/5] Request delay   default 10 seconds   (random 0.5~N s before each API request; 0 = off)
+[5/5] Settle window   default 120 seconds  (wait after latest source edit; 0 = off)
 ```
 
 Non-interactive equivalent:
@@ -62,7 +63,7 @@ Non-interactive equivalent:
 ```bash
 ./deploy/bootstrap.sh configure \
   --active-hours 07:00-23:00 --interval 30m --jitter 5m --request-delay 10 \
-  --active-tz Asia/Shanghai
+  --settle-seconds 120 --active-tz Asia/Shanghai
 ```
 
 Preview without writing:
@@ -75,7 +76,8 @@ This writes and enables `/etc/systemd/system/zy-note-sync.service` and
 `/etc/systemd/system/zy-note-sync.timer`. The timer's `OnCalendar` is derived from active hours
 + interval (with a timezone suffix, default `Asia/Shanghai`); `RandomizedDelaySec` comes from
 jitter (`0` omitted); `Persistent=true`; `Type=oneshot` prevents overlapping runs.
-`ExecStart` is the absolute venv path plus `--request-delay N` when N > 0.
+`ExecStart` is the absolute venv path plus `--settle-seconds N` (always written, so
+`0` stays off even if task.json has a non-zero default) and `--request-delay N` when N > 0.
 
 ---
 
@@ -89,7 +91,7 @@ cd ~/zy-note-sync
 .venv/bin/zy-note-sync ai-provider add-provider --id ds --base-url https://api.deepseek.com
 .venv/bin/zy-note-sync ai-provider set-alias 快 --provider ds --model <MODEL> --default
 .venv/bin/zy-note-sync task set --school YOUR_SCHOOL --username YOUR_ACCOUNT \
-  --source c/i --target c/o --pattern ".*" --max-pages 10
+  --source c/i --target c/o --pattern ".*" --max-pages 10 --settle-seconds 120
 .venv/bin/zy-note-sync run --login-check
 ```
 

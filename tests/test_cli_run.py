@@ -46,6 +46,7 @@ class RunCommandTests(unittest.TestCase):
         kwargs = runner.call_args.kwargs
         self.assertIs(kwargs["registry"], registry.return_value)
         self.assertEqual(kwargs["max_pages"], 10)
+        self.assertEqual(kwargs["settle_seconds"], 120)
         self.assertIn("已上传 2 轮", output)
 
     def test_missing_required_option_exits(self) -> None:
@@ -63,6 +64,20 @@ class RunCommandTests(unittest.TestCase):
 
     def test_max_pages_negative_rejected(self) -> None:
         code, _output, runner, _registry = self._invoke(_run_args("--max-pages", "-1"))
+        self.assertEqual(code, 2)
+        self.assertFalse(runner.called)
+
+    def test_settle_seconds_flag_passed_to_run_sync(self) -> None:
+        code, _output, runner, _registry = self._invoke(
+            _run_args("--settle-seconds", "0")
+        )
+        self.assertIsNone(code)
+        self.assertEqual(runner.call_args.kwargs["settle_seconds"], 0)
+
+    def test_settle_seconds_negative_rejected(self) -> None:
+        code, _output, runner, _registry = self._invoke(
+            _run_args("--settle-seconds", "-1")
+        )
         self.assertEqual(code, 2)
         self.assertFalse(runner.called)
 

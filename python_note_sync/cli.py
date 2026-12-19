@@ -39,12 +39,13 @@ from .runner import (
 )
 from .state import SyncState
 from .task_config import (
+    DEFAULT_SETTLE_SECONDS,
     DEFAULT_TASK_CONFIG,
     TaskConfig,
     clear_task,
     load_task,
     save_task,
-    with_max_pages,
+    with_run_overrides,
 )
 from .token_store import SERVICE_NAME, TokenStore
 
@@ -187,7 +188,7 @@ def _add_task_subcommand(subparsers) -> None:
         dest="task_command", required=True, parser_class=_Parser
     )
 
-    task_set = task_sub.add_parser("set", help="写入任务配置（账号、源/目标目录、正则、每轮页数）")
+    task_set = task_sub.add_parser("set", help="写入任务配置（账号、源/目标目录、正则、每轮页数、静默期）")
     task_set.add_argument("--school", required=True, help="学校代码")
     task_set.add_argument("--username", required=True, help="官方账号")
     task_set.add_argument("--source", required=True, help="源目录完整路径，例如 c/i")
@@ -196,6 +197,10 @@ def _add_task_subcommand(subparsers) -> None:
     task_set.add_argument(
         "--max-pages", type=int, default=10, metavar="N",
         help="本轮最多新处理多少页（0 表示不限）",
+    )
+    task_set.add_argument(
+        "--settle-seconds", type=int, default=DEFAULT_SETTLE_SECONDS, metavar="秒",
+        help="源笔记最近修改后等待多少秒才处理（0 表示关闭）",
     )
     task_set.add_argument(
         "--config", type=Path, default=DEFAULT_TASK_CONFIG, help="任务配置文件"
@@ -222,9 +227,12 @@ def _run_task_command(args: argparse.Namespace) -> None:
             target=args.target.strip(),
             pattern=args.pattern.strip() or ".*",
             max_pages=args.max_pages,
+            settle_seconds=args.settle_seconds,
         )
         if config.max_pages < 0:
             raise SystemExit("[出错] --max-pages 不能为负数；0 表示不限")
+        if config.settle_seconds < 0:
+            raise SystemExit("[出错] --settle-seconds 不能为负数；0 表示关闭")
         path = save_task(config, args.config)
         print(f"任务配置已保存：{path}")
         print(f"  账号：{config.school} / {config.username}")
@@ -232,6 +240,10 @@ def _run_task_command(args: argparse.Namespace) -> None:
         print(f"  目标目录：{config.target}")
         print(f"  匹配正则：{config.pattern}")
         print(f"  每轮页数：{config.max_pages if config.max_pages else '不限'}")
+        print(
+            "  静默期："
+            + (f"{config.settle_seconds} 秒" if config.settle_seconds else "关闭")
+        )
         return
     if args.task_command == "show":
         try:
@@ -252,6 +264,10 @@ def _run_task_command(args: argparse.Namespace) -> None:
             print(f"  目标目录：{config.target}")
             print(f"  匹配正则：{config.pattern}")
             print(f"  每轮页数：{config.max_pages if config.max_pages else '不限'}")
+            print(
+                "  静默期："
+                + (f"{config.settle_seconds} 秒" if config.settle_seconds else "关闭")
+            )
         return
     removed = clear_task(args.config)
     print(f"已删除任务配置：{args.config}" if removed else f"任务配置不存在：{args.config}")
@@ -531,6 +547,13 @@ def _build_parser() -> _Parser:
         help="本轮最多新处理多少页（跨所有匹配笔记共享；0 表示不限；默认取任务配置里的值）",
     )
     run.add_argument(
+        "--settle-seconds",
+        type=int,
+        default=None,
+        metavar="秒",
+        help="源笔记最近修改后等待多少秒才处理（0 表示关闭；默认取任务配置里的值）",
+    )
+    run.add_argument(
         "--request-delay",
         type=float,
         default=0.0,
@@ -699,6 +722,8 @@ def _handle_status(args: argparse.Namespace, parser: _Parser) -> None:
 def _resolve_run_args(args: argparse.Namespace, parser: _Parser) -> None:
     if args.max_pages is not None and args.max_pages < 0:
         parser.error("--max-pages 不能为负数；0 表示不限")
+    if args.settle_seconds is not None and args.settle_seconds < 0:
+        parser.error("--settle-seconds 不能为负数；0 表示关闭")
     if args.request_delay < 0:
         parser.error("--request-delay 不能为负数")
     if args.login_check:
@@ -726,10 +751,19 @@ def _resolve_run_args(args: argparse.Namespace, parser: _Parser) -> None:
                 target=str(args.target),
                 pattern=str(args.pattern),
                 max_pages=args.max_pages if args.max_pages is not None else 10,
+                settle_seconds=(
+                    args.settle_seconds
+                    if args.settle_seconds is not None
+                    else DEFAULT_SETTLE_SECONDS
+                ),
             )
         else:
             try:
-                resolved = with_max_pages(load_task(args.task_config), args.max_pages)
+                resolved = with_run_overrides(
+                    load_task(args.task_config),
+                    max_pages=args.max_pages,
+                    settle_seconds=args.settle_seconds,
+                )
             except CloudNotesError as exc:
                 print(f"[出错] {exc}", file=sys.stderr)
                 raise SystemExit(2)
@@ -739,6 +773,7 @@ def _resolve_run_args(args: argparse.Namespace, parser: _Parser) -> None:
         args.target = resolved.target
         args.pattern = resolved.pattern
         args.max_pages = resolved.max_pages
+        args.settle_seconds = resolved.settle_seconds
 
 
 def main() -> None:
@@ -895,6 +930,7 @@ def main() -> None:
                 registry=registry,
                 state=state,
                 max_pages=args.max_pages,
+                settle_seconds=args.settle_seconds,
                 trace=trace,
                 stop_check=None if args.no_stop_check else _stop_check,
             )

@@ -8,6 +8,7 @@ bootstrap 只管环境和定时；"跑什么"（账号、源/目标目录、正�
     source / target    源目录 / 目标目录（完整路径，如 c/i、c/o）
     pattern            匹配源笔记名的正则（默认 ".*"）
     max_pages          每轮最多新处理多少页（0 = 不限）
+    settle_seconds     源笔记最近修改后等待多少秒才处理（0 = 关闭；默认 120）
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from pathlib import Path
 from .client import CloudNotesError
 
 DEFAULT_TASK_CONFIG = Path.home() / ".zhongyu-note-sync" / "task.json"
+DEFAULT_SETTLE_SECONDS = 120
 _FORMAT = "zhongyu-task"
 _VERSION = 1
 
@@ -34,6 +36,7 @@ class TaskConfig:
     target: str
     pattern: str = ".*"
     max_pages: int = 10
+    settle_seconds: int = DEFAULT_SETTLE_SECONDS
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -66,6 +69,14 @@ def validate_task(data: dict[str, object]) -> TaskConfig:
     if max_pages < 0:
         raise CloudNotesError("任务配置的 max_pages 不能为负数（0 表示不限）")
 
+    raw_settle = data.get("settle_seconds", DEFAULT_SETTLE_SECONDS)
+    try:
+        settle_seconds = int(raw_settle)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise CloudNotesError("任务配置的 settle_seconds 必须是整数") from exc
+    if settle_seconds < 0:
+        raise CloudNotesError("任务配置的 settle_seconds 不能为负数（0 表示关闭）")
+
     return TaskConfig(
         school=str(values["school"]),
         username=str(values["username"]),
@@ -73,6 +84,7 @@ def validate_task(data: dict[str, object]) -> TaskConfig:
         target=str(values["target"]),
         pattern=pattern,
         max_pages=max_pages,
+        settle_seconds=settle_seconds,
     )
 
 
@@ -131,3 +143,17 @@ def clear_task(path: Path | None = None) -> bool:
 
 def with_max_pages(config: TaskConfig, max_pages: int | None) -> TaskConfig:
     return config if max_pages is None else replace(config, max_pages=max_pages)
+
+
+def with_run_overrides(
+    config: TaskConfig,
+    *,
+    max_pages: int | None = None,
+    settle_seconds: int | None = None,
+) -> TaskConfig:
+    changes: dict[str, int] = {}
+    if max_pages is not None:
+        changes["max_pages"] = max_pages
+    if settle_seconds is not None:
+        changes["settle_seconds"] = settle_seconds
+    return replace(config, **changes) if changes else config

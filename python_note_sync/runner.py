@@ -18,6 +18,8 @@ from .ai_provider import (
     request_completion,
 )
 from .client import CloudNotesClient, CloudNotesError
+from .clock import service_now
+from .freshness import is_still_settling, latest_note_activity
 from .models import Note, NoteResource
 from .note_text import (
     PageTextExtraction,
@@ -28,6 +30,7 @@ from .page_commands import parse_page_commands
 from .typst_render import Layout, render_reply_pages
 from .state import SyncState
 from .stop_switch import StopRequested
+from .task_config import DEFAULT_SETTLE_SECONDS
 
 log = logging.getLogger("python_note_sync")
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
@@ -777,6 +780,7 @@ def run_sync(
     state: SyncState,
     *,
     max_pages: int = 10,
+    settle_seconds: int = DEFAULT_SETTLE_SECONDS,
     trace: TraceFn | None = None,
     stop_check: Callable[[], tuple[str, str]] | None = None,
 ) -> tuple[int, int]:
@@ -817,9 +821,36 @@ def run_sync(
             emit(
                 f"笔记 {note.file_id}「{note.file_name}」：资源 {len(resources)} 条"
             )
+            now = service_now()
+            latest, latest_source = latest_note_activity(note, resources)
+            fresh = is_still_settling(latest, now, settle_seconds)
+            if settle_seconds > 0 and latest is None:
+                emit("源笔记没有可用时间戳，跳过静默期检查")
+            session = state.get_session(client.account_key, note.file_id)
+            if session is None and fresh:
+                assert latest is not None
+                age = max(0, int((now - latest).total_seconds()))
+                emit(
+                    f"源笔记最近修改于 {latest.strftime('%Y-%m-%d %H:%M:%S')}"
+                    f"（{latest_source}，{age} 秒前），静默期 {settle_seconds} 秒未到："
+                    "本轮不处理，等待下次运行"
+                )
+                continue
             pending_pages, bound_target = _pending_pages(
                 client, state, note, target_id, resources, trace
             )
+            deferred_count = 0
+            if fresh:
+                assert latest is not None
+                deferred_count = len(pending_pages)
+                if deferred_count:
+                    age = max(0, int((now - latest).total_seconds()))
+                    emit(
+                        f"源笔记最近修改于 {latest.strftime('%Y-%m-%d %H:%M:%S')}"
+                        f"（{latest_source}，{age} 秒前），静默期 {settle_seconds} 秒未到："
+                        f"延后 {deferred_count} 个待处理新页（不登记、不调用 AI）"
+                    )
+                pending_pages = []
             # Resume persisted work before making any later turn, so retries do not
             # call the model again or reorder this note's conversation.
             unfinished = state.unfinished_turns(
