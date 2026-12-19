@@ -20,8 +20,14 @@ dependencies = [
 zy-note-sync = "python_note_sync.cli:main"
 
 [tool.setuptools]
-packages = ["python_note_sync"]
 include-package-data = true
+
+# 数据目录（fonts / templates / typst_packages）没有 __init__.py，但名字又像包。
+# 用命名空间发现把它们一起纳入，否则 setuptools 会报 "Package ... is absent
+# from the `packages` configuration" 的 BuildBackendWarning。
+[tool.setuptools.packages.find]
+include = ["python_note_sync*"]
+namespaces = true
 
 [tool.setuptools.package-data]
 python_note_sync = [
