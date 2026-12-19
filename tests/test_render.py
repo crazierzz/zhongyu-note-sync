@@ -159,18 +159,14 @@ class CodeFontTests(unittest.TestCase):
 
     def test_cjk_mono_font_is_two_ascii_wide(self) -> None:
         """代码里中文字符宽度必须是 ASCII 的 2 倍，否则等宽网格会错位。"""
-        from fontTools.ttLib import TTFont
+        from PIL import ImageFont
 
-        font = TTFont(str(tr.FONT_DIR / "NotoSansMonoCJKsc-Regular.otf"), lazy=True)
-        try:
-            cmap = font.getBestCmap()
-            metrics = font["hmtx"].metrics
-            ascii_width = metrics[cmap[ord("A")]][0]
-            cjk_width = metrics[cmap[ord("血")]][0]
-            self.assertEqual(cjk_width, ascii_width * 2)
-            self.assertEqual(metrics[cmap[ord("i")]][0], ascii_width, "ASCII 应等宽")
-        finally:
-            font.close()
+        font = ImageFont.truetype(
+            str(tr.FONT_DIR / "NotoSansMonoCJKsc-Regular.otf"), 100
+        )
+        ascii_width = font.getlength("A")
+        self.assertEqual(font.getlength("血"), ascii_width * 2)
+        self.assertEqual(font.getlength("i"), ascii_width, "ASCII 应等宽")
 
     def test_code_block_with_cjk_renders(self) -> None:
         pages = render("```python\n# 中文注释\nprint('血红色')\n```\n")

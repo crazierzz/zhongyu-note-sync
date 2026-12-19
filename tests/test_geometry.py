@@ -12,7 +12,7 @@ TEMPLATES = Path(__file__).resolve().parents[1] / "python_note_sync" / "template
 
 
 def load(rel: str) -> bytes:
-    return (TEMPLATES / rel.replace("/", "\\")).read_bytes()
+    return (TEMPLATES / rel).read_bytes()
 
 
 class VarintTests(unittest.TestCase):

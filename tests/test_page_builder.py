@@ -6,7 +6,6 @@ import hashlib
 import unittest
 from io import BytesIO
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 from python_note_sync import page_builder as pb
@@ -112,15 +111,15 @@ class BuildPageTests(unittest.TestCase):
         self.assertEqual(geo.image_size(self.page.files[pb.SCREENSHOT]), pb.VIEWPORT)
 
     def test_thumbnail_places_body_at_expected_offset(self) -> None:
-        shot = Image.open(BytesIO(self.page.files[pb.SCREENSHOT])).convert("RGB")
-        array = np.asarray(shot).astype(int).mean(axis=2)
-        rows, cols = np.where(array < 120)      # 正文图的黑色外框
+        shot = Image.open(BytesIO(self.page.files[pb.SCREENSHOT])).convert("L")
+        mask = shot.point(lambda value: 255 if value < 120 else 0)  # 正文图的黑色外框
+        min_x, min_y, _, _ = mask.getbbox()
         zoom = pb.zoom_for(canvas())
         _, offset_x, offset_y, _, _ = pb.thumbnail_geometry(canvas())
         expected_x = offset_x + pb.IMAGE_TRANSLATION[0] * zoom
         expected_y = offset_y + pb.IMAGE_TRANSLATION[1] * zoom
-        self.assertLessEqual(abs(cols.min() - expected_x), 3)
-        self.assertLessEqual(abs(rows.min() - expected_y), 3)
+        self.assertLessEqual(abs(min_x - expected_x), 3)
+        self.assertLessEqual(abs(min_y - expected_y), 3)
 
     def test_wrong_body_size_is_rejected(self) -> None:
         with self.assertRaises(pb.PageBuildError):
