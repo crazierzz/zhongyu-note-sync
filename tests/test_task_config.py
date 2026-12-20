@@ -50,7 +50,7 @@ class TaskConfigFileTests(unittest.TestCase):
         legacy = {
             "school": "s", "username": "u", "source": "c/i", "target": "c/o"
         }
-        self.assertEqual(validate_task(legacy).settle_seconds, 120)
+        self.assertEqual(validate_task(legacy).settle_seconds, 60)
 
     def test_negative_settle_rejected(self) -> None:
         with self.assertRaises(CloudNotesError):
@@ -177,7 +177,7 @@ class RunUsesTaskConfigTests(unittest.TestCase):
         self.assertEqual(kwargs["target_path"], "c/目标")
         self.assertEqual(kwargs["pattern"], "^笔记")
         self.assertEqual(kwargs["max_pages"], 7)
-        self.assertEqual(kwargs["settle_seconds"], 120)
+        self.assertEqual(kwargs["settle_seconds"], 60)
         # 默认不延迟
         self.assertIsNone(client_cls.call_args.kwargs.get("request_delay"))
 

@@ -156,7 +156,7 @@ zy-note-sync task clear
 | `--target` | Target folder for reply notes (e.g. `c/o`) |
 | `--pattern` | Python regex matching source note names, default `.*` |
 | `--max-pages` | Max new pages processed per run (default 10; 0 = unlimited) |
-| `--settle-seconds` | Wait this many seconds after the latest source note/resource modification before processing it (default 120; 0 = off). Newly edited notes are skipped without creating state or calling the model |
+| `--settle-seconds` | Wait this many seconds after the latest source note/resource modification before processing it (default 60; 0 = off). Newly edited notes are skipped without creating state or calling the model |
 
 Temporary override: `run` also accepts an explicit full set of
 `--school --username --source --target --pattern` flags.
@@ -209,7 +209,7 @@ Five interactive steps (press Enter to keep the current value):
 [2/5] Interval         default 30 minutes
 [3/5] Jitter           default 5 minutes (random delay after each trigger)
 [4/5] Request delay    default 10 seconds (random 0.5~N s before each API request; can be off)
-[5/5] Settle window    default 120 seconds (wait after latest source edit; 0 = off)
+[5/5] Settle window    default 60 seconds (wait after latest source edit; 0 = off)
 ```
 
 Non-interactive:
@@ -217,11 +217,11 @@ Non-interactive:
 ```bash
 ./deploy/bootstrap.sh configure \
   --active-hours 07:00-23:00 --interval 30m --jitter 5m --request-delay 10 \
-  --settle-seconds 120
+  --settle-seconds 60
 ```
 
 This writes and enables `/etc/systemd/system/zy-note-sync.service` and `.timer`.
-`ExecStart` is `/home/.../.venv/bin/zy-note-sync run --settle-seconds 120 --request-delay 10`; the timer uses
+`ExecStart` is `/home/.../.venv/bin/zy-note-sync run --settle-seconds 60 --request-delay 10`; the timer uses
 timezone-qualified `OnCalendar` (default `Asia/Shanghai`), `RandomizedDelaySec` and
 `Persistent=true`, and `Type=oneshot` prevents overlapping runs.
 
@@ -233,7 +233,7 @@ cd ~/zy-note-sync
 .venv/bin/zy-note-sync ai-provider add-provider --id ds --base-url https://api.deepseek.com
 .venv/bin/zy-note-sync ai-provider set-alias 快 --provider ds --model <MODEL> --default
 .venv/bin/zy-note-sync task set --school YOUR_SCHOOL --username YOUR_ACCOUNT \
-  --source c/i --target c/o --pattern ".*" --max-pages 10 --settle-seconds 120
+  --source c/i --target c/o --pattern ".*" --max-pages 10 --settle-seconds 60
 .venv/bin/zy-note-sync run --login-check
 ```
 

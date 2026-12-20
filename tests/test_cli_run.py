@@ -46,7 +46,7 @@ class RunCommandTests(unittest.TestCase):
         kwargs = runner.call_args.kwargs
         self.assertIs(kwargs["registry"], registry.return_value)
         self.assertEqual(kwargs["max_pages"], 10)
-        self.assertEqual(kwargs["settle_seconds"], 120)
+        self.assertEqual(kwargs["settle_seconds"], 60)
         self.assertIn("已上传 2 轮", output)
 
     def test_missing_required_option_exits(self) -> None:

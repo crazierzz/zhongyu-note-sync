@@ -8,7 +8,7 @@ bootstrap 只管环境和定时；"跑什么"（账号、源/目标目录、正�
     source / target    源目录 / 目标目录（完整路径，如 c/i、c/o）
     pattern            匹配源笔记名的正则（默认 ".*"）
     max_pages          每轮最多新处理多少页（0 = 不限）
-    settle_seconds     源笔记最近修改后等待多少秒才处理（0 = 关闭；默认 120）
+    settle_seconds     源笔记最近修改后等待多少秒才处理（0 = 关闭；默认 60）
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 from .client import CloudNotesError
 
 DEFAULT_TASK_CONFIG = Path.home() / ".zhongyu-note-sync" / "task.json"
-DEFAULT_SETTLE_SECONDS = 120
+DEFAULT_SETTLE_SECONDS = 60
 _FORMAT = "zhongyu-task"
 _VERSION = 1
 

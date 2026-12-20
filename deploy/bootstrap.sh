@@ -26,7 +26,7 @@
 #   --interval SPEC       运行间隔（默认 30m；可写 10m / 1h / 2h 等）
 #   --jitter SPEC         随机抖动上限（默认 5m；0 表示不抖动）
 #   --request-delay SEC   每个 API 请求前随机等 0.5~SEC 秒（默认 10；0 表示不延迟）
-#   --settle-seconds SEC  源笔记最近修改后等待多少秒才处理（默认 120；0 表示关闭）
+#   --settle-seconds SEC  源笔记最近修改后等待多少秒才处理（默认 60；0 表示关闭）
 #   --active-tz TZ        时段按哪个时区算（默认 Asia/Shanghai，写进 OnCalendar 后缀）
 #   --mirror NAME         pip 镜像源：auto（默认）/ tuna / aliyun / ustc / huawei /
 #                         tencent / official / 任意 URL；失败自动回退官方 PyPI
@@ -55,7 +55,7 @@ WINDOW="07:00-23:00"
 INTERVAL="30m"
 JITTER="5m"
 REQUEST_DELAY="10"
-SETTLE_SECONDS="120"
+SETTLE_SECONDS="60"
 ACTIVE_TZ="Asia/Shanghai"
 MIRROR="${ZY_NOTE_SYNC_PYPI_MIRROR:-auto}"
 SECRET_BACKEND=""
@@ -784,14 +784,14 @@ pick_request_delay() {
 pick_settle_seconds() {
   local choice custom
   printf '\n[5/5] 静默期（源笔记最近修改后等待 N 秒再处理，当前 %s）\n' "$SETTLE_SECONDS"
-  printf '  1) 120 秒（推荐）\n'
+  printf '  1) 60 秒（推荐）\n'
   printf '  2) 300 秒\n'
   printf '  3) 关闭（不等待）\n'
   printf '  4) 自定义（秒）\n'
   read -r -p '  请选择 [1-4，回车=保持当前]: ' choice
   case "${choice:-}" in
     "") ;;
-    1) SETTLE_SECONDS="120" ;;
+    1) SETTLE_SECONDS="60" ;;
     2) SETTLE_SECONDS="300" ;;
     3) SETTLE_SECONDS="0" ;;
     4)

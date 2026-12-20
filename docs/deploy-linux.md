@@ -55,7 +55,7 @@ Five interactive steps (Enter keeps the current value):
 [2/5] Interval        default 30 minutes   (10m / 30m / 1h / 2h / custom)
 [3/5] Jitter          default 5 minutes    (random delay after each trigger; 0 = none)
 [4/5] Request delay   default 10 seconds   (random 0.5~N s before each API request; 0 = off)
-[5/5] Settle window   default 120 seconds  (wait after latest source edit; 0 = off)
+[5/5] Settle window   default 60 seconds  (wait after latest source edit; 0 = off)
 ```
 
 Non-interactive equivalent:
@@ -63,7 +63,7 @@ Non-interactive equivalent:
 ```bash
 ./deploy/bootstrap.sh configure \
   --active-hours 07:00-23:00 --interval 30m --jitter 5m --request-delay 10 \
-  --settle-seconds 120 --active-tz Asia/Shanghai
+  --settle-seconds 60 --active-tz Asia/Shanghai
 ```
 
 Preview without writing:
@@ -91,7 +91,7 @@ cd ~/zy-note-sync
 .venv/bin/zy-note-sync ai-provider add-provider --id ds --base-url https://api.deepseek.com
 .venv/bin/zy-note-sync ai-provider set-alias 快 --provider ds --model <MODEL> --default
 .venv/bin/zy-note-sync task set --school YOUR_SCHOOL --username YOUR_ACCOUNT \
-  --source c/i --target c/o --pattern ".*" --max-pages 10 --settle-seconds 120
+  --source c/i --target c/o --pattern ".*" --max-pages 10 --settle-seconds 60
 .venv/bin/zy-note-sync run --login-check
 ```
 

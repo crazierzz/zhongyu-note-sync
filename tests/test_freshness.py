@@ -97,11 +97,11 @@ class StillSettlingTests(unittest.TestCase):
         now = _at("2026-12-19 17:07:00")
         latest = _at("2026-12-19 17:05:00")
         self.assertTrue(is_still_settling(latest, now, 121))
-        self.assertFalse(is_still_settling(latest, now, 120))
+        self.assertFalse(is_still_settling(latest, now, 60))
         self.assertFalse(is_still_settling(latest, now, 0))
-        self.assertFalse(is_still_settling(None, now, 120))
+        self.assertFalse(is_still_settling(None, now, 60))
         future = _at("2026-12-19 17:08:00")
-        self.assertTrue(is_still_settling(future, now, 120), "未来时间按刚修改处理")
+        self.assertTrue(is_still_settling(future, now, 60), "未来时间按刚修改处理")
 
 
 class RunFreshnessGateTests(unittest.TestCase):
@@ -120,7 +120,7 @@ class RunFreshnessGateTests(unittest.TestCase):
         self.now = _at("2026-12-19 17:06:00")
         self.registry = MagicMock()
 
-    def _run(self, *, settle_seconds: int = 120, at: datetime | None = None):
+    def _run(self, *, settle_seconds: int = 60, at: datetime | None = None):
         trace: list[str] = []
         with patch("python_note_sync.runner.service_now", return_value=at or self.now):
             result = run_sync(
@@ -145,7 +145,7 @@ class RunFreshnessGateTests(unittest.TestCase):
         self.assertFalse(complete.called)
         self.assertIsNone(self.state.get_session("acct", "note-1"))
         self.assertEqual(self.state.known_page_indices("acct", "note-1"), set())
-        self.assertTrue(any("静默期 120 秒未到" in line for line in trace))
+        self.assertTrue(any("静默期 60 秒未到" in line for line in trace))
 
     def test_existing_session_defers_only_new_pending_pages(self) -> None:
         self.state.create_session("acct", "note-1", "id-c/o")
@@ -200,7 +200,7 @@ class RunFreshnessGateTests(unittest.TestCase):
         fake_turn = {"page_index": 0, "status": "pending_ai"}
         with patch("python_note_sync.runner._prepare_new_turn", return_value=fake_turn) as prepare, \
                 patch("python_note_sync.runner._complete_turn"):
-            result, _trace = self._run(at=old + timedelta(seconds=120))
+            result, _trace = self._run(at=old + timedelta(seconds=60))
         self.assertEqual(result, (1, 0))
         self.assertTrue(prepare.called)
 
